@@ -536,7 +536,8 @@ def ch_ranges(ids: list, order: dict) -> str:
             prev = i
         else:
             a, b = keys[start], keys[prev]
-            out.append(ch_name(a) if a == b else f"{ch_name(a)}–{re.sub(r'^0+(?=\d)', '', b)}")
+            last = re.sub(r"^0+(?=\d)", "", b)  # Python before 3.12 allows no backslash inside an f-string's braces
+            out.append(ch_name(a) if a == b else f"{ch_name(a)}–{last}")
             start = prev = i
     return ", ".join(out)
 
