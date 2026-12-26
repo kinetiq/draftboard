@@ -975,10 +975,6 @@ p.hint.explain { margin: 0 0 2px; }
       what: "How many promises to the reader are open at the end of each {{UNIT}}, from the Promises and payoffs framework.",
       read: ["Like open threads, it should build through the middle and drop as the ending pays off.", "A high count in the last fifth means the ending has more debts than it can pay."],
     },
-    "power": {
-      what: "{{HERO}}'s strength from 0 to 10 at the end of each {{UNIT}}, judged by the Genre contract agent from gains, losses and costs.",
-      read: ["Progression readers want this to climb in steps, with setbacks that cost something.", "Flat stretches are reward droughts. Gains with no cost feel cheap."],
-    },
     "dialogue share": {
       what: "The share of each {{UNIT}}'s words inside quotation marks. Measured from the text by the build script; no agent judges it.",
       read: ["High dialogue usually reads fast; low dialogue reads slower, more interior or descriptive.", "Useful next to tension: a high-tension {{UNIT}} with little dialogue is often action or dread; a low-tension one may be reflection.", "Long runs at the same level can feel monotonous."],
@@ -1055,9 +1051,15 @@ p.hint.explain { margin: 0 0 2px; }
       ${t != null && pk != null ? `<div class="tt-gap">${esc(gapText(t, pk))}</div>` : ""}
       <div class="tt-foot">The reference band is a conventional shape for this kind of book, from Save the Cat's beat timing; it is a guide, not a target. Tension is the pressure on the {{UNIT}}'s last page: what the reader carries into the next {{UNIT}}. Peak is the highest point anywhere in it. Both are levels from 0 to 10 on a fixed scale, not percentages.</div>`;
   }
+  // The genre curve differs by genre reader; its text comes from the reader's guide.
+  function genreCurve(s) {
+    const g = GENRES[0];
+    if (!g || s.label.toLowerCase() !== g.curve.toLowerCase()) return null;
+    return { what: `${g.curve_what} Judged by the Genre contract agent.`, read: [g.curve_read] };
+  }
   function flowInfoHTML() {
     if (!SPINE) return "";
-    const s = SPINE.s, a = FLOW_ABOUT[s.label.toLowerCase()] || (/'s power$/i.test(s.label) ? FLOW_ABOUT.power : null);
+    const s = SPINE.s, a = FLOW_ABOUT[s.label.toLowerCase()] || genreCurve(s);
     const source = SPINE.fw.measured ? "Measured from the {{UNIT}} text." : `From ${esc(SPINE.fw.name)}.`;
     const range = `${s.min ?? "auto"} to ${s.max ?? "auto"}${s.unit === "%" ? "%" : ""}`;
     let note = "";
@@ -1070,6 +1072,7 @@ p.hint.explain { margin: 0 0 2px; }
   }
 
   // ---------- framework explainers (fixed text, same every run) ----------
+  const GENRES = (D.meta && D.meta.genres) || [];
   const ABOUT = {
     structure: {
       by: "Blake Snyder, Save the Cat",
@@ -1141,16 +1144,16 @@ p.hint.explain { margin: 0 0 2px; }
       ],
     },
     genre: {
-      by: "Progression fantasy conventions and Story Grid's core genres",
+      by: GENRES.length ? `${GENRES.map(g => g.name).join(" + ")}, and Story Grid's core genres` : "Story Grid's core genres",
       looks: [
         "Readers pick a genre for specific pleasures, and each genre has scenes they expect to get.",
         "Each core genre (Story Grid's Action, Thriller, Horror, Love, Crime and others) has obligatory scenes and conventions, such as the hero at the mercy of the villain in Action and Thriller.",
-        "Extra contracts apply when the work promises them: steady, earned power gains for progression fantasy; fair-play clues for a mystery; relationship beats for a romance.",
+        ...GENRES.map(g => `${g.name}, the promise to the reader. ${g.promise}`),
       ],
       read: [
-        "The line is {{HERO}}'s power, 0 to 10.",
-        "Diamonds are rewards, system reveals, obligatory scenes, and the strongest comedy and horror beats.",
-        "Spans on the Rewards row mark droughts.",
+        ...GENRES.slice(0, 1).map(g => `The line is ${g.curve}. ${g.curve_what}`),
+        ...GENRES.map(g => g.map),
+        "Diamonds on Obligatory are the scenes the core genre needs. A Tone row appears only when the work sells a tone, such as comedy.",
       ],
     },
     theme: {

@@ -18,7 +18,7 @@ Be useful, not polite. Do not invent a problem to look busy. A framework that fi
 
 ## The book
 
-Read `draftboard.json` at the project root: `title`, `form`, `protagonist`, and `genre` (lane, core genre, conventions, comps). If `context.profile` names a file, read it for voice and positioning. If `context.accepted` names a file, read it and do not report an accepted choice as a problem.
+Read `draftboard.json` at the project root: `title`, `form`, `protagonist`, and `genre` (lane, readers, core genre, comps). If `context.profile` names a file, read it for voice and positioning. If `context.accepted` names a file, read it and do not report an accepted choice as a problem.
 
 **Units.** Throughout these briefs, "chapter" means a unit: a chapter in a novel, a scene in a screenplay or play (`form` in `draftboard.json`). "Book" means the work. For a script, "words" still work for position, and "page" means the end of the scene.
 

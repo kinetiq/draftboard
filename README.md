@@ -13,6 +13,8 @@ Draftboard is a plugin for [Claude Code](https://claude.com/claude-code). Point 
 | Value shifts (Story Grid) | Does every chapter or scene turn something? Where does it sag? |
 | Genre contract | Does it deliver what its genre promises? |
 
+The genre contract is read by a **genre reader** you choose in setup: LitRPG, fantasy, science fiction, action, thriller, mystery, romance, horror, drama, comedy, or a general one. A mystery reader checks that the clues are fair. A romance reader checks that the breakup is earned. If your story blends two genres, pick two.
+
 Four more are offered when your work fits them: **Openings** (does page one start on the real problem, and does the opening promise the book you wrote?), **Endings** (is the climax won with means the reader already understood, and what is left hanging?), **Theme** (Truby's moral argument) and **Opposition** (Truby's opponent web). Draftboard also charts **cast presence**, who is on the page in each chapter and who goes missing, measured from the readers' notes at no extra cost.
 
 Then it shows you **where the frameworks agree**, because a problem that three frameworks find independently is the one to fix first.
@@ -37,7 +39,7 @@ You also need **Python 3.10 or newer** on your PATH (`python`, `python3` or `py`
 
 ## Use
 
-1. **Set up:** `/draftboard:setup`. It looks at your project, asks a few questions (form, which files, protagonist, genre), and writes `draftboard.json`. A few minutes.
+1. **Set up:** `/draftboard:setup`. It looks at your project, asks you to pick a genre reader, confirms the rest (form, which files, protagonist), and writes `draftboard.json`. A few minutes.
 2. **Map the draft:** `/draftboard:map`. Several agents read the whole work in parallel (a 170k-word novel uses about eleven).
 3. **Work chapter by chapter:** ask "what issues am I in?" while working on a chapter or scene (`/draftboard:issues`), or say "add a note to this chapter: …".
 4. **Close issues as you fix them:** say "AR3 is fixed" or "I'm keeping ST2". Claude checks the current text, quotes the line that fixes it, and marks it. Closed findings drop off the map and out of the briefs, and the next run tells you if one comes back.

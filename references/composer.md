@@ -21,7 +21,7 @@ Agent briefs live in `<plugin>/references/frameworks/`. Every framework agent al
 | `promises` | Promises, progress, payoff (Sanderson) | `promises.md` | What did the work promise, did it keep moving, did it pay? |
 | `mice` | MICE Quotient (Kowal) | `mice.md` | Do threads close in the reverse order they opened? |
 | `pacing` | Story Grid value shifts | `pacing.md` | Does each unit turn a value? Where does tension sag? |
-| `genre` | Genre contract | `genre.md` | Does the work deliver what its genre promises? |
+| `genre` | Genre contract | `genre.md` plus the project's genre guides | Does the work deliver what its genre promises? |
 
 **Optional (offered, off by default):**
 
@@ -38,8 +38,8 @@ Supporting agents: `reader.md` (stage 1) and `tension.md` (one agent scores tens
 
 1. **Config.** Run `<script> check`. If it says there is no `draftboard.json`, stop and run the setup skill (`/draftboard:setup`) first.
 2. **Scope.** Ask which volume to run if `draftboard.json` has more than one. A run covers one volume.
-3. **Lineup.** Show the lineup in one line, the agent count (readers + tension + frameworks; a 170k-word novel is about 11 agents, a feature script about 8), and a usage estimate (25,000 per agent + 7 per word + 150,000 for the main session: about 350,000 for a short script, about 1,600,000 for a 170k-word novel). Ask the author to confirm, add, or remove frameworks.
-4. **Units.** Run `<script> units --volume <key>`. It creates the run folder, writes `chapters.json`, and prints reading groups of about 40k words, with each unit's file (and line range, for a script). Note the run folder it prints.
+3. **Lineup.** Show the lineup in one line with the genre reader `check` printed, the agent count (readers + tension + frameworks; a 170k-word novel is about 11 agents, a feature script about 8), and a usage estimate (25,000 per agent + 7 per word + 150,000 for the main session: about 350,000 for a short script, about 1,600,000 for a 170k-word novel). Ask the author to confirm, add, or remove frameworks.
+4. **Units.** Run `<script> units --volume <key>`. It creates the run folder, writes `chapters.json`, and prints reading groups of about 40k words, with each unit's file (and line range, for a script). Note the run folder and the genre guide paths it prints.
 
 ## Step 2: Read the work (stage 1)
 
@@ -47,7 +47,7 @@ One agent cannot hold a whole novel. Stage 1 reads it once and writes a ledger e
 
 Start one reader per group, all in the same message. Each reader follows `<plugin>/references/frameworks/reader.md` and writes `<run>/ledger/<group>.json`.
 
-Give each reader: its group id, its units (id, absolute file path, and for a script the line range), the path to `draftboard.json`, and the output path. A script's units share one file: tell the reader to read only its line ranges, and that line numbers are the file's own.
+Give each reader: its group id, its units (id, absolute file path, and for a script the line range), the path to `draftboard.json`, the genre guide paths, and the output path. A script's units share one file: tell the reader to read only its line ranges, and that line numbers are the file's own.
 
 When they finish, check each ledger parses and has one entry per unit. Rerun a reader that skipped units. Then run `<script> ledger <run>`. It joins the groups into `<run>/ledger.json` and lists names that look like the same thread or promise spelled two ways. Fix the obvious ones in `ledger.json` before stage 2.
 
@@ -58,7 +58,7 @@ When they finish, check each ledger parses and has one entry per unit. Rerun a r
    - **Every framework agent except `pacing`.**
 2. When the tension agent finishes, check `tension.json` parses, has one entry per unit, and every `peak` is at least its `tension`. Then start **`pacing`**, which reads `tension.json`.
 
-Give each framework agent: `_shared.md`, its own brief, the run folder, `chapters.json`, `ledger.json`, `draftboard.json`. Each writes `<run>/frameworks/<key>.json`. They read the ledger first and open the text only to confirm a finding or pull a quote. The exceptions are `openings` and `endings`, which read their zone (the first or last 15% of the words) in full: give them the absolute paths of every unit in it.
+Give each framework agent: `_shared.md`, its own brief, the run folder, `chapters.json`, `ledger.json`, `draftboard.json`. Give the `genre` agent the genre guide paths too, main guide first. Each writes `<run>/frameworks/<key>.json`. They read the ledger first and open the text only to confirm a finding or pull a quote. The exceptions are `openings` and `endings`, which read their zone (the first or last 15% of the words) in full: give them the absolute paths of every unit in it.
 
 ## Step 4: Check findings
 

@@ -12,6 +12,7 @@ Usage (run from anywhere inside a project that has a draftboard.json):
 check   Reads draftboard.json, finds the units (chapters or scenes) and reports what it found.
 units   Writes RUN/chapters.json for one volume and prints reading groups balanced by words.
 ledger  Joins RUN/ledger/*.json into RUN/ledger.json and lists names that look like duplicates.
+genres  Lists the genre readers a project can use.
 build   Merges the run into analysis.json, checks it, writes explorer.html and the unit briefs.
 sample  For developing Draftboard: builds an explorer with placeholder findings over the
         real unit list, to test the page. Not part of the writer-facing flow.
@@ -34,6 +35,7 @@ import units as U  # noqa: E402
 
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = PLUGIN_ROOT / "templates" / "explorer.html"
+GENRES = PLUGIN_ROOT / "references" / "genres"
 PLACEHOLDER = "/*ANALYSIS_JSON*/"
 STATUSES = {"ok", "warn", "problem", "missing"}
 SEVERITIES = {"high", "medium"}
@@ -71,6 +73,52 @@ def load_config(project: Path) -> dict:
     cfg.setdefault("genre", {})
     cfg.setdefault("context", {})
     return cfg
+
+
+# Projects set up before genre readers existed have only a core genre and conventions.
+CORE_READER = {"action": "action", "war": "action", "western": "action", "thriller": "thriller", "crime": "mystery",
+               "horror": "horror", "love": "romance", "performance": "drama", "society": "drama", "status": "drama",
+               "worldview": "drama", "morality": "drama"}
+
+
+def genre_guide(key: str) -> dict:
+    """One genre reader: the header of references/genres/<key>.md plus its path."""
+    path = GENRES / f"{key}.md"
+    guide = {"key": key, "file": str(path)}
+    for line in path.read_text(encoding="utf-8").split("---", 2)[1].splitlines():
+        name, sep, value = line.partition(": ")
+        if sep:
+            guide[name.strip()] = value.strip()
+    return guide
+
+
+def genre_keys() -> list[str]:
+    return sorted((p.stem for p in GENRES.glob("*.md")), key=lambda k: (k == "general", k))
+
+
+def genre_readers() -> tuple[list[str], bool]:
+    """The project's genre readers, main one first, and whether draftboard.json names them."""
+    genre = CFG.get("genre") or {}
+    chosen = genre.get("readers") or []
+    if isinstance(chosen, str):
+        chosen = [chosen]
+    if chosen:
+        unknown = [k for k in chosen if k not in genre_keys()]
+        if unknown:
+            raise SystemExit(f"draftboard.json: unknown genre reader {', '.join(map(repr, unknown))}. Choose from: {', '.join(genre_keys())}")
+        return list(dict.fromkeys(chosen)), True
+    extra = [str(c).lower() for c in genre.get("conventions") or []]
+    main = "litrpg" if "progression" in extra else CORE_READER.get(str(genre.get("core") or "").lower())
+    keys = [main] if main else []
+    keys += [c for c in ("mystery", "romance") if c in extra and c not in keys]
+    return keys or ["general"], False
+
+
+def cmd_genres(args) -> int:
+    for key in genre_keys():
+        g = genre_guide(key)
+        print(f"{key}: {g['name']}. {g['use_when']}")
+    return 0
 
 
 def volume_for(key: str | None) -> dict:
@@ -135,6 +183,9 @@ def source_path(volume: dict) -> str:
 def cmd_check(args) -> int:
     print(f"{CFG['title']} · {CFG['form']} · protagonist {CFG['protagonist']}")
     print(f"runs -> {CFG['output']['runs']}   briefs -> {CFG['output']['briefs']}")
+    readers, chosen = genre_readers()
+    print(f"genre reader: {' + '.join(genre_guide(k)['name'] for k in readers)}"
+          + ("" if chosen else " (picked from the older genre settings; choose one with /draftboard:setup)"))
     for v in CFG["volumes"]:
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
@@ -169,6 +220,7 @@ def cmd_units(args) -> int:
         "git": sha,
         "dirty": bool(dirty),
         "created": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "genre_readers": genre_readers()[0],
         "chapters": units,
     }
     (run / "chapters.json").write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -176,6 +228,8 @@ def cmd_units(args) -> int:
     print(f"run folder: {run}")
     print(f"{len(units)} {unit_noun()}s, {total:,} words -> {run / 'chapters.json'}")
     print(f"git {sha or '(not a git repository)'}{' (source has uncommitted changes)' if dirty else ''}")
+    for key in data["genre_readers"]:
+        print(f"genre guide: {genre_guide(key)['file']}")
     groups = args.groups or max(1, min(6, round(total / 43000)))
     for i, group in enumerate(balanced_groups(units, groups), 1):
         words = sum(c["words"] for c in group)
@@ -314,6 +368,22 @@ def cast_layer(chapters: list[dict], ledger: dict) -> dict | None:
             "series": [], "spans": spans, "marks": marks, "findings": []}
 
 
+def genre_meta(chapters_data: dict) -> list[dict]:
+    """What the explorer says about the run's genre readers, in the words of this work."""
+    # Runs from before genre readers name none. Their genre agent always used the LitRPG contract.
+    keys = [k for k in chapters_data.get("genre_readers") or ["litrpg"] if k in genre_keys()]
+    words = {"{hero}": CFG["protagonist"], "{unit}": unit_noun()}
+    out = []
+    for key in keys:
+        guide = genre_guide(key)
+        for name, value in guide.items():
+            for a, b in words.items():
+                value = value.replace(a, b)
+            guide[name] = value
+        out.append({k: guide.get(k, "") for k in ("key", "name", "promise", "curve", "curve_what", "curve_read", "map")})
+    return out
+
+
 def merge(run: Path) -> dict:
     chapters_data = load_json(run / "chapters.json")
     frameworks = []
@@ -359,6 +429,7 @@ def merge(run: Path) -> dict:
             "dirty": chapters_data.get("dirty", False),
             "created": chapters_data.get("created", ""),
             "sample": composer.get("sample", False),
+            "genres": genre_meta(chapters_data),
         },
         "headline": composer.get("headline", ""),
         "acts": acts,
@@ -821,6 +892,7 @@ def cmd_sample(args) -> int:
     volume = volume_for(args.volume)
     chapters = U.list_units(PROJECT_ROOT, CFG, volume, runs_dir() / "sample")
     hero = CFG["protagonist"]
+    genre = genre_guide(genre_readers()[0][0])
     ids = [c["id"] for c in chapters]
     n = len(ids)
     rng = random.Random(7)
@@ -890,12 +962,12 @@ def cmd_sample(args) -> int:
                   + [{"row": "Rival", "chapter": at(0.6), "label": "Sample beat", "status": "missing"}],
          "findings": [finding("AR1", f"Sample: {hero}'s midpoint truth is thin", "medium", [at(0.5), at(0.56)], "Sample problem text.")]},
         {"key": "promises", "name": "Promises and payoffs", "lens": "Sanderson", "grade": "mixed",
-         "verdict": "Sample verdict.", "rows": ["Big promises", "Mysteries", "Clocks", "Power"],
+         "verdict": "Sample verdict.", "rows": ["Big promises", "Mysteries", "Clocks", "Setups"],
          "spans": [{"row": "Big promises", "from": ids[1], "to": ids[-2], "label": "Sample big promise", "status": "ok"},
                    {"row": "Mysteries", "from": at(0.12), "to": at(0.7), "label": "Sample mystery", "status": "warn"},
                    {"row": "Mysteries", "from": at(0.35), "to": None, "label": "Sample carried hook", "kind": "carried", "status": "ok"},
                    {"row": "Clocks", "from": at(0.4), "to": at(0.93), "label": "Sample clock", "status": "ok"},
-                   {"row": "Power", "from": at(0.18), "to": None, "label": "Sample dropped skill", "status": "problem"}],
+                   {"row": "Setups", "from": at(0.18), "to": None, "label": "Sample dropped skill", "status": "problem"}],
          "marks": [{"row": "Mysteries", "chapter": at(p), "label": "Progress", "status": "ok"} for p in (0.2, 0.33, 0.45)],
          "findings": [finding("PR1", "Sample: a skill setup is dropped", "high", [at(0.18), at(0.9)], "Sample problem text."),
                       finding("PR2", "Sample: mystery goes silent", "medium", sag, "Sample problem text.")]},
@@ -917,14 +989,14 @@ def cmd_sample(args) -> int:
                    for p, l in [(0.1, "Safe → hunted"), (0.5, "Hope → despair"), (0.86, "Alive → dying"), (0.97, "Trapped → free")]],
          "findings": [finding("PA1", "Sample: sag after the midpoint", "high", sag, "Sample problem text."),
                       finding("PA2", "Sample: finale peaks early", "medium", late[:2], "Sample problem text.")]},
-        {"key": "genre", "name": "Genre contract", "lens": "Progression + Action", "grade": "strong",
-         "verdict": "Sample verdict.", "rows": ["Rewards", "System", "Obligatory", "Tone"],
-         "series": [{"label": f"{hero}'s power", "type": "line", "min": 0, "max": 10, "values": power}],
-         "spans": [{"row": "Rewards", "from": sag[0], "to": sag[-1], "label": "Sample drought", "status": "warn"}],
-         "marks": [{"row": "Rewards", "chapter": at(p), "label": "Reward", "status": "ok"} for p in (0.2, 0.3, 0.42, 0.55, 0.75, 0.95)]
+        {"key": "genre", "name": "Genre contract", "lens": genre["name"], "grade": "strong",
+         "verdict": "Sample verdict.", "rows": ["Payoffs", "Obligatory", "Tone"],
+         "series": [{"label": genre["curve"].replace("{hero}", hero), "type": "line", "min": 0, "max": 10, "values": power}],
+         "spans": [{"row": "Payoffs", "from": sag[0], "to": sag[-1], "label": "Sample drought", "status": "warn"}],
+         "marks": [{"row": "Payoffs", "chapter": at(p), "label": "Payoff", "status": "ok"} for p in (0.2, 0.3, 0.42, 0.55, 0.75, 0.95)]
                   + [{"row": "Obligatory", "chapter": at(0.9), "label": "Hero at the mercy of the villain", "status": "missing"},
                      {"row": "Tone", "chapter": at(0.3), "label": "Comedy beat", "kind": "comedy", "status": "ok"}],
-         "findings": [finding("GE1", "Sample: reward drought", "medium", sag, "Sample problem text.")]},
+         "findings": [finding("GE1", "Sample: payoff drought", "medium", sag, "Sample problem text.")]},
     ]
     composer = {
         "sample": True,
@@ -940,6 +1012,7 @@ def cmd_sample(args) -> int:
     run = runs_dir() / "sample"
     (run / "frameworks").mkdir(parents=True, exist_ok=True)
     (run / "chapters.json").write_text(json.dumps({"book": volume["key"], "volume": volume["label"], "git": "sample", "created": "sample",
+                                                    "genre_readers": genre_readers()[0],
                                                     "chapters": chapters}, indent=2, ensure_ascii=False), encoding="utf-8")
     for fw in frameworks:
         (run / "frameworks" / f"{fw['key']}.json").write_text(json.dumps(fw, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -953,6 +1026,7 @@ def main() -> int:
     parser.add_argument("--project", help="Project folder (default: the nearest folder with a draftboard.json)")
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check")
+    sub.add_parser("genres", help="List the genre readers a project can use")
     p = sub.add_parser("units")
     p.add_argument("--volume")
     p.add_argument("--run")
@@ -978,6 +1052,8 @@ def main() -> int:
         sys.stdout.reconfigure(encoding="utf-8")
     except Exception:
         pass
+    if args.cmd == "genres":  # setup runs this before draftboard.json exists
+        return cmd_genres(args)
     PROJECT_ROOT = find_project(Path(args.project).resolve() if args.project else Path.cwd())
     CFG = load_config(PROJECT_ROOT)
     return {"check": cmd_check, "units": cmd_units, "ledger": cmd_ledger, "build": cmd_build,
